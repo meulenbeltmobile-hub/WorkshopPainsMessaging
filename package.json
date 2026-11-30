@@ -1,0 +1,6 @@
+{
+  "name": "aaia-persona-workshop",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" }
+}
