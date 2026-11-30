@@ -1,6 +1,9 @@
 // Research through the Cook API: competitors, participants and value propositions.
 // The Cook key stays here, on the server: set COOK_API_KEY in the host's environment variables.
 // Optional: set WORKSHOP_TOKEN to require a shared access code from the page.
+//
+// Cook's assistant cannot browse the web when it is called through the API, so this function
+// reads the relevant website pages itself and gives their text to the assistant to analyse.
 const COOK = 'https://api.trycook.ai/v1';
 
 const COMPETITOR_FIELDS = {
@@ -15,35 +18,110 @@ const COMPETITOR_FIELDS = {
 
 const clip = (v, n) => String(v || '').slice(0, n).trim();
 const isUrl = s => typeof s === 'string' && /^https?:\/\/\S+$/i.test(s.trim());
+const notFound = v => /^\s*(not found|n\/a|unknown|none)\b/i.test(String(v || ''));
+const quote = t => '"""\n' + t + '\n"""';
 
+// ---------- reading websites ----------
+function normUrl(u) {
+  u = String(u || '').trim();
+  if (!u) return '';
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  try {
+    const x = new URL(u);
+    if (/^(localhost$|127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(x.hostname)) return '';
+    return x.origin;
+  } catch { return ''; }
+}
+
+function pageText(html) {
+  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '';
+  const desc = (html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)/i) || [])[1] || '';
+  const body = html
+    .replace(/<(script|style|noscript|svg|iframe|template)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<br\s*\/?>|<\/(p|div|li|h[1-6]|section|tr|article|header|footer)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;|&#x27;/g, "'").replace(/&quot;/g, '"')
+    .replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+  return [title && 'Title: ' + title.trim(), desc && 'Description: ' + desc.trim(), body].filter(Boolean).join('\n');
+}
+
+async function getPage(url, ms) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, {
+      signal: ctl.signal,
+      redirect: 'follow',
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AAIA-Workshop/1.0)', Accept: 'text/html' },
+    });
+    if (!r.ok || !/text\/html/i.test(r.headers.get('content-type') || '')) return '';
+    return pageText((await r.text()).slice(0, 600000));
+  } catch { return ''; } finally { clearTimeout(timer); }
+}
+
+async function readSite(site, paths, maxChars) {
+  const origin = normUrl(site);
+  if (!origin) return { text: '', pages: [] };
+  const urls = [origin + '/', ...paths.map(p => origin + p)];
+  const texts = await Promise.all(urls.map(u => getPage(u, 6000)));
+  const pages = [];
+  const seen = new Set();
+  let text = '';
+  texts.forEach((t, i) => {
+    const key = t.slice(0, 300);
+    if (!t || seen.has(key) || text.length >= maxChars) return;
+    seen.add(key);
+    pages.push(urls[i]);
+    text += `\n\n=== ${urls[i]} ===\n` + t.slice(0, Math.max(0, maxChars - text.length));
+  });
+  return { text: text.trim(), pages };
+}
+
+const COMPANY_PATHS = ['/pricing', '/about', '/customers', '/solutions', '/product', '/en', '/fr'];
+const PEOPLE_PATHS = ['/about', '/team', '/equipe', '/en/about', '/fr/equipe', '/about-us'];
+
+// ---------- prompts ----------
 const TYPES = {
   competitor: {
     required: ['competitor'],
+    site: b => b.url,
+    paths: COMPANY_PATHS,
+    max: 18000,
     prompt: b => [
       `Research the competitor "${b.competitor}"${b.url ? ` (${b.url})` : ''} for ${b.company || 'our company'}${b.website ? ` (${b.website})` : ''}${b.project ? `, project "${b.project}"` : ''}.`,
-      `Use current public information from the web. Look for information that helps decide who ${b.company || 'our company'} is really competing against, how ${b.company || 'our company'} can stand out, and what buyers will compare before choosing.`,
-      'Cover each point in 2–4 short sentences. Say "Not found" where nothing public exists; do not guess.',
+      `Look for information that helps decide who ${b.company || 'our company'} is really competing against, how ${b.company || 'our company'} can stand out, and what buyers will compare before choosing.`,
+      b.siteText
+        ? `Base your answer on this text from the competitor's website (${b.pages.join(', ')}), plus what you know with confidence:\n${quote(b.siteText)}`
+        : 'Their website could not be read. Answer only from what you know with confidence; otherwise write "Not found".',
+      'Cover each point in 2–4 short sentences. Write "Not found" where you have nothing reliable; do not guess.',
       ...Object.values(COMPETITOR_FIELDS).map(d => `* ${d}.`),
       'Answer ONLY with one JSON object, no other text, using exactly these keys: ' + Object.keys(COMPETITOR_FIELDS).join(', ') + ', sources (an array of URLs you used).',
     ].join('\n'),
     parse: o => {
       const fields = {};
-      for (const k of Object.keys(COMPETITOR_FIELDS)) if (o[k]) fields[k] = clip(Array.isArray(o[k]) ? o[k].join(' ') : o[k], 2000);
+      for (const k of Object.keys(COMPETITOR_FIELDS)) {
+        const v = Array.isArray(o[k]) ? o[k].join(' ') : o[k];
+        if (v && !notFound(v)) fields[k] = clip(v, 2000);
+      }
       return { fields };
     },
   },
   person: {
     required: ['name'],
+    site: b => b.website,
+    paths: PEOPLE_PATHS,
+    max: 8000,
     prompt: b => [
       `Find the public professional profile of "${b.name}"${b.company ? ` who works at ${b.company}` : ''}${b.website ? ` (${b.website})` : ''}${b.role ? `, possibly as ${b.role}` : ''}.`,
-      'Look for their LinkedIn profile URL, their current job title, and a personal website if they have one.',
-      'Only report what you can match to this person with confidence; if several people share the name, prefer the one linked to the company, otherwise leave the field empty.',
+      'Report their LinkedIn profile URL, their current job title, and a personal website if they have one.',
+      b.siteText ? `Text from the company website, which may name this person:\n${quote(b.siteText)}` : '',
+      'Only report what you can match to this person with confidence; if several people share the name, prefer the one linked to the company, otherwise leave the field empty. Never invent a LinkedIn URL.',
       'Answer ONLY with one JSON object, no other text, with the keys: role (current job title), linkedin (full LinkedIn profile URL), website (personal website URL), confidence ("high", "medium" or "low"), sources (an array of URLs you used).',
-    ].join('\n'),
+    ].filter(Boolean).join('\n'),
     parse: o => ({
       fields: {
-        role: clip(o.role, 160),
-        li: isUrl(o.linkedin) && /linkedin\.com\//i.test(o.linkedin) ? clip(o.linkedin, 300) : '',
+        role: notFound(o.role) ? '' : clip(o.role, 160),
+        li: isUrl(o.linkedin) && /linkedin\.com\/in\//i.test(o.linkedin) ? clip(o.linkedin, 300) : '',
         site: isUrl(o.website) ? clip(o.website, 300) : '',
       },
       confidence: ['high', 'medium', 'low'].includes(o.confidence) ? o.confidence : 'low',
@@ -51,8 +129,13 @@ const TYPES = {
   },
   valueprop: {
     required: ['website'],
+    site: b => b.website,
+    paths: COMPANY_PATHS,
+    max: 18000,
+    needsSite: true,
     prompt: b => [
       `Analyse the website ${b.website}${b.company ? ` of ${b.company}` : ''} and identify its value propositions or products.`,
+      `Here is the text of the website (${b.pages.join(', ')}):\n${quote(b.siteText)}`,
       'For each distinct value proposition, write a short title and one or two sentences saying what it offers, to whom, and the outcome claimed, using the language of the website.',
       'Give between 1 and 5 value propositions, the most important first. Do not invent offers that are not on the website.',
       'Answer ONLY with one JSON object, no other text, with the keys: value_propositions (an array of objects with title and text), sources (an array of URLs you used).',
@@ -66,6 +149,7 @@ const TYPES = {
   },
 };
 
+// ---------- Cook ----------
 async function cook(op, args) {
   const r = await fetch(COOK, {
     method: 'POST',
@@ -105,11 +189,16 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       const raw = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
       const type = TYPES[raw.type] ? raw.type : 'competitor';
+      const T = TYPES[type];
       const b = Object.fromEntries(['competitor', 'url', 'company', 'website', 'project', 'name', 'role'].map(k => [k, clip(raw[k], 200)]));
-      const missing = TYPES[type].required.find(k => !b[k]);
+      const missing = T.required.find(k => !b[k]);
       if (missing) return res.status(400).json({ error: `${missing} is required` });
-      const result = await cook('assistant.ask', { text: TYPES[type].prompt(b) });
-      return res.json(shape(type, result));
+      const read = await readSite(T.site(b), T.paths, T.max);
+      b.siteText = read.text;
+      b.pages = read.pages;
+      if (T.needsSite && !read.text) return res.status(422).json({ error: `The website ${T.site(b)} could not be read` });
+      const result = await cook('assistant.ask', { text: T.prompt(b) });
+      return res.json({ ...shape(type, result), pages: read.pages });
     }
     if (req.method === 'GET') {
       const thread_id = clip(req.query.thread, 200);
