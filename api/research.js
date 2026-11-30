@@ -194,8 +194,11 @@ export default async function handler(req, res) {
       const missing = T.required.find(k => !b[k]);
       if (missing) return res.status(400).json({ error: `${missing} is required` });
       const read = await readSite(T.site(b), T.paths, T.max);
-      b.siteText = read.text;
       b.pages = read.pages;
+      // Cook accepts at most 8,000 characters per question: trim the website text to fit.
+      b.siteText = '';
+      const room = 7700 - T.prompt({ ...b, siteText: 'x' }).length;
+      b.siteText = read.text.slice(0, Math.max(0, room));
       if (T.needsSite && !read.text) return res.status(422).json({ error: `The website ${T.site(b)} could not be read` });
       const result = await cook('assistant.ask', { text: T.prompt(b) });
       return res.json({ ...shape(type, result), pages: read.pages });
