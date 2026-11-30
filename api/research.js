@@ -108,14 +108,14 @@ export default async function handler(req, res) {
       const b = Object.fromEntries(['competitor', 'url', 'company', 'website', 'project', 'name', 'role'].map(k => [k, clip(raw[k], 200)]));
       const missing = TYPES[type].required.find(k => !b[k]);
       if (missing) return res.status(400).json({ error: `${missing} is required` });
-      const result = await cook('assistant.ask', { text: TYPES[type].prompt(b), wait_seconds: 45 });
+      const result = await cook('assistant.ask', { text: TYPES[type].prompt(b) });
       return res.json(shape(type, result));
     }
     if (req.method === 'GET') {
       const thread_id = clip(req.query.thread, 200);
       const type = TYPES[req.query.type] ? req.query.type : 'competitor';
       if (!thread_id) return res.status(400).json({ error: 'thread is required' });
-      return res.json(shape(type, await cook('assistant.reply', { thread_id })));
+      return res.json(shape(type, await cook('assistant.reply', { threadId: thread_id })));
     }
     res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ error: 'Method not allowed' });
