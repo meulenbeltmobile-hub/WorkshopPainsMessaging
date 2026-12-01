@@ -173,6 +173,31 @@ function positioningPrompt(analysis, b) {
   ].join('\n');
 }
 
+// The run output exposed through the API is only the agent's first lines; the full analysis is the
+// Library deliverable the routine saves. Find it (newest research deliverable whose title names the site
+// or company) and read its file from the Cook drive.
+const DELIVERABLE_DIR = process.env.COOK_DELIVERABLE_DIR || 'clients/applied-ai-in-action/deliverables/research';
+async function latestAnalysis(b) {
+  const res = await cook('deliverables.list', {});
+  let items = Array.isArray(res) ? res : res?.items || res?.deliverables || res?.page || null;
+  if (!Array.isArray(items)) {
+    const txt = String(res?.text || (typeof res === 'string' ? res : ''));
+    items = [...txt.matchAll(/(j[0-9a-z]{20,})\s*·\s*"([^"]+)"\s*·\s*(\w+)/g)].map(m => ({ id: m[1], title: m[2], type: m[3] }));
+  }
+  items = items.map(d => ({ id: String(d.id || d._id || ''), title: String(d.title || ''), type: String(d.type || d.collection || '') })).filter(d => d.id);
+  const host = (normUrl(b.website) || '').replace(/^https?:\/\/(www\.)?/, '').split('.')[0].toLowerCase();
+  const norm = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const research = items.filter(d => !d.type || d.type === 'research');
+  const pick = research.find(d => host && norm(d.title).includes(norm(host))) || research.find(d => b.company && norm(d.title).includes(norm(b.company)));
+  if (!pick) return null;
+  const ls = await cook('drive.ls', { path: DELIVERABLE_DIR });
+  const files = Array.isArray(ls) ? ls : ls?.entries || ls?.items || [];
+  const f = files.find(x => String(x.name || '').endsWith('-' + pick.id.slice(-6) + '.md'));
+  if (!f) return { title: pick.title, text: '' };
+  const r = await cook('drive.read', { path: DELIVERABLE_DIR + '/' + f.name });
+  return { title: pick.title, text: typeof r === 'string' ? r : r?.content || r?.text || '' };
+}
+
 function positioningItems(answer) {
   const text = typeof answer === 'string' ? answer : answer?.answer || answer?.text || '';
   const m = String(text).match(/\{[\s\S]*\}/);
@@ -215,9 +240,14 @@ async function positioningPoll(token, b) {
   if (run.status !== 'done' && run.status !== 'finished') return { type: 'positioning', status: 'running', thread_id: token, stage: 'Cook is reading the website' };
   const trace = await cookEither('workflows.trace', { workflowRunId: run.id }, { id: run.id }, { runId: run.id });
   const out = (trace?.steps || []).map(st => typeof st.output === 'string' ? st.output : st.output ? JSON.stringify(st.output) : '').filter(Boolean).join('\n\n');
-  if (!out) return { type: 'positioning', status: 'error', error: 'The Cook routine finished without an analysis' };
-  const link = (out.match(/https?:\/\/[^\s)\]]*trycook[^\s)\]]*/i) || [])[0] || '';
-  const ask = await cook('assistant.ask', { text: positioningPrompt(out.slice(0, 6500), b) });
+  let analysis = out, link = (out.match(/https?:\/\/[^\s)\]]*trycook[^\s)\]]*/i) || [])[0] || '';
+  try {
+    const full = await latestAnalysis(b);
+    if (full && full.text) analysis = full.text;
+    if (full && full.title) link = link || `Cook Library – “${full.title}”`;
+  } catch { /* fall back to the run output */ }
+  if (!analysis) return { type: 'positioning', status: 'error', error: 'The Cook routine finished without an analysis' };
+  const ask = await cook('assistant.ask', { text: positioningPrompt(analysis.slice(0, 7000), b) });
   if ((ask?.status || (ask?.answer ? 'done' : 'running')) === 'running')
     return { type: 'positioning', status: 'running', thread_id: `ask:${ask.threadId || ask.thread_id}:${encodeURIComponent(link)}`, stage: 'Turning the analysis into product-market fits' };
   return { type: 'positioning', status: 'done', items: positioningItems(ask?.answer ?? ask), link };
