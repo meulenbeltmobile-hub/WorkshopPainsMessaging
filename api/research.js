@@ -113,16 +113,15 @@ const TYPES = {
     max: 8000,
     prompt: b => [
       `Find the public professional profile of "${b.name}"${b.company ? ` who works at ${b.company}` : ''}${b.website ? ` (${b.website})` : ''}${b.role ? `, possibly as ${b.role}` : ''}.`,
-      'Report their LinkedIn profile URL, their current job title, and a personal website if they have one.',
+      'Report their LinkedIn profile URL and their current job title.',
       b.siteText ? `Text from the company website, which may name this person:\n${quote(b.siteText)}` : '',
       'Only report what you can match to this person with confidence; if several people share the name, prefer the one linked to the company, otherwise leave the field empty. Never invent a LinkedIn URL.',
-      'Answer ONLY with one JSON object, no other text, with the keys: role (current job title), linkedin (full LinkedIn profile URL), website (personal website URL), confidence ("high", "medium" or "low"), sources (an array of URLs you used).',
+      'Answer ONLY with one JSON object, no other text, with the keys: role (current job title), linkedin (full LinkedIn profile URL), confidence ("high", "medium" or "low"), sources (an array of URLs you used).',
     ].filter(Boolean).join('\n'),
     parse: o => ({
       fields: {
         role: notFound(o.role) ? '' : clip(o.role, 160),
         li: isUrl(o.linkedin) && /linkedin\.com\/in\//i.test(o.linkedin) ? clip(o.linkedin, 300) : '',
-        site: isUrl(o.website) ? clip(o.website, 300) : '',
       },
       confidence: ['high', 'medium', 'low'].includes(o.confidence) ? o.confidence : 'low',
     }),
@@ -148,6 +147,77 @@ const TYPES = {
     }),
   },
 };
+
+// ---------- Cook routine: "Website product market positionings" ----------
+// Started through its inbound webhook (COOK_POSITIONING_WEBHOOK), followed through workflows.runs / workflows.trace.
+const POSITIONING_WORKFLOW = process.env.COOK_POSITIONING_WORKFLOW_ID || 'zh771111ny7ryrd6b0p534j8x18k8kse';
+
+// Cook's API uses camelCase argument names; the docs sometimes show snake_case. Try both.
+async function cookEither(op, camel, snake) {
+  try { return await cook(op, camel); }
+  catch (e) { if (/required field|extra field|missing/i.test(e.message)) return await cook(op, snake); throw e; }
+}
+
+function positioningPrompt(analysis, b) {
+  return [
+    `Below is a website positioning analysis of ${b.company || 'a company'}${b.website ? ` (${b.website})` : ''}, made by a Cook research routine.`,
+    'Extract each distinct product-market fit: one specific customer segment matched with one specific offering. Keep only what the analysis supports.',
+    'For each, give: segment (who, as specific as the analysis allows), offering (product or capability), value_proposition (one or two sentences, using the analysis wording).',
+    'Give between 1 and 5, the best supported first.',
+    'Answer ONLY with one JSON object, no other text, with the key positionings (an array of objects with segment, offering and value_proposition).',
+    quote(analysis),
+  ].join('\n');
+}
+
+function positioningItems(answer) {
+  const text = typeof answer === 'string' ? answer : answer?.answer || answer?.text || '';
+  const m = String(text).match(/\{[\s\S]*\}/);
+  if (!m) return [];
+  try {
+    const o = JSON.parse(m[0]);
+    return (Array.isArray(o.positionings) ? o.positionings : [])
+      .map(p => ({ segment: clip(p?.segment, 200), offering: clip(p?.offering, 160), text: clip(p?.value_proposition, 600) }))
+      .filter(p => p.segment || p.offering || p.text)
+      .slice(0, 5);
+  } catch { return []; }
+}
+
+async function positioningStart(b) {
+  const hook = process.env.COOK_POSITIONING_WEBHOOK;
+  if (!hook) { const e = new Error('COOK_POSITIONING_WEBHOOK is not set on the server'); e.status = 500; throw e; }
+  const url = normUrl(b.website);
+  if (!url) { const e = new Error('Enter a valid website first'); e.status = 400; throw e; }
+  const since = Date.now() - 5000;
+  const r = await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, company: b.company, project: b.project }) });
+  if (!r.ok) { const e = new Error(`The Cook routine did not accept the request (${r.status})`); e.status = 502; throw e; }
+  return { type: 'positioning', status: 'running', thread_id: 'run:' + since, stage: 'Cook routine started' };
+}
+
+async function positioningPoll(token, b) {
+  if (token.startsWith('ask:')) {
+    const [, threadId, ...rest] = token.split(':');
+    const link = decodeURIComponent(rest.join(':') || '');
+    const res = await cook('assistant.reply', { threadId });
+    if ((res?.status || 'running') === 'running') return { type: 'positioning', status: 'running', thread_id: token, stage: 'Turning the analysis into product-market fits' };
+    if (res?.status === 'error') return { type: 'positioning', status: 'error', error: res.error || 'Cook could not read the analysis' };
+    return { type: 'positioning', status: 'done', items: positioningItems(res?.answer ?? res), link };
+  }
+  const since = Number(token.slice(4)) || 0;
+  const list = await cookEither('workflows.runs', { workflowId: POSITIONING_WORKFLOW, limit: 10 }, { workflow_id: POSITIONING_WORKFLOW, limit: 10 });
+  const runs = (list?.runs || []).filter(x => !x.sandbox && (x.startedAt || x.createdAt || 0) >= since);
+  const run = runs[runs.length - 1];
+  if (!run) return { type: 'positioning', status: 'running', thread_id: token, stage: 'Waiting for the Cook routine to start' };
+  if (run.status === 'failed' || run.status === 'error' || run.error) return { type: 'positioning', status: 'error', error: run.error || 'The Cook routine failed' };
+  if (run.status !== 'done' && run.status !== 'finished') return { type: 'positioning', status: 'running', thread_id: token, stage: 'Cook is reading the website' };
+  const trace = await cookEither('workflows.trace', { runId: run.id }, { run_id: run.id });
+  const out = (trace?.steps || []).map(st => typeof st.output === 'string' ? st.output : st.output ? JSON.stringify(st.output) : '').filter(Boolean).join('\n\n');
+  if (!out) return { type: 'positioning', status: 'error', error: 'The Cook routine finished without an analysis' };
+  const link = (out.match(/https?:\/\/[^\s)\]]*trycook[^\s)\]]*/i) || [])[0] || '';
+  const ask = await cook('assistant.ask', { text: positioningPrompt(out.slice(0, 6500), b) });
+  if ((ask?.status || (ask?.answer ? 'done' : 'running')) === 'running')
+    return { type: 'positioning', status: 'running', thread_id: `ask:${ask.threadId || ask.thread_id}:${encodeURIComponent(link)}`, stage: 'Turning the analysis into product-market fits' };
+  return { type: 'positioning', status: 'done', items: positioningItems(ask?.answer ?? ask), link };
+}
 
 // ---------- Cook ----------
 async function cook(op, args) {
@@ -188,6 +258,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'POST') {
       const raw = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+      if (raw.type === 'positioning') return res.json(await positioningStart({ website: clip(raw.website, 200), company: clip(raw.company, 120), project: clip(raw.project, 120) }));
       const type = TYPES[raw.type] ? raw.type : 'competitor';
       const T = TYPES[type];
       const b = Object.fromEntries(['competitor', 'url', 'company', 'website', 'project', 'name', 'role'].map(k => [k, clip(raw[k], 200)]));
@@ -205,13 +276,14 @@ export default async function handler(req, res) {
     }
     if (req.method === 'GET') {
       const thread_id = clip(req.query.thread, 200);
-      const type = TYPES[req.query.type] ? req.query.type : 'competitor';
       if (!thread_id) return res.status(400).json({ error: 'thread is required' });
+      if (req.query.type === 'positioning') return res.json(await positioningPoll(thread_id, { company: clip(req.query.company, 120), website: clip(req.query.website, 200) }));
+      const type = TYPES[req.query.type] ? req.query.type : 'competitor';
       return res.json(shape(type, await cook('assistant.reply', { threadId: thread_id })));
     }
     res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (e) {
-    return res.status(e.status === 429 ? 429 : 502).json({ error: e.message });
+    return res.status([400, 429, 500].includes(e.status) ? e.status : 502).json({ error: e.message });
   }
 }
