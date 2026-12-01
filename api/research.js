@@ -213,7 +213,7 @@ async function positioningPoll(token, b) {
   if (!run) return { type: 'positioning', status: 'running', thread_id: token, stage: 'Waiting for the Cook routine to start' };
   if (run.status === 'failed' || run.status === 'error' || run.error) return { type: 'positioning', status: 'error', error: run.error || 'The Cook routine failed' };
   if (run.status !== 'done' && run.status !== 'finished') return { type: 'positioning', status: 'running', thread_id: token, stage: 'Cook is reading the website' };
-  const trace = await cookEither('workflows.trace', { id: run.id }, { runId: run.id }, { run_id: run.id });
+  const trace = await cookEither('workflows.trace', { workflowRunId: run.id }, { id: run.id }, { runId: run.id });
   const out = (trace?.steps || []).map(st => typeof st.output === 'string' ? st.output : st.output ? JSON.stringify(st.output) : '').filter(Boolean).join('\n\n');
   if (!out) return { type: 'positioning', status: 'error', error: 'The Cook routine finished without an analysis' };
   const link = (out.match(/https?:\/\/[^\s)\]]*trycook[^\s)\]]*/i) || [])[0] || '';
