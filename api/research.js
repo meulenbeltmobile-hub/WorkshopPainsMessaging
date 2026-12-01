@@ -153,9 +153,13 @@ const TYPES = {
 const POSITIONING_WORKFLOW = process.env.COOK_POSITIONING_WORKFLOW_ID || 'zh771111ny7ryrd6b0p534j8x18k8kse';
 
 // Cook's API uses camelCase argument names; the docs sometimes show snake_case. Try both.
-async function cookEither(op, camel, snake) {
-  try { return await cook(op, camel); }
-  catch (e) { if (/required field|extra field|missing/i.test(e.message)) return await cook(op, snake); throw e; }
+async function cookEither(op, ...variants) {
+  let last;
+  for (const args of variants) {
+    try { return await cook(op, args); }
+    catch (e) { last = e; if (!/required field|extra field|missing|ArgumentValidation/i.test(e.message)) throw e; }
+  }
+  throw last;
 }
 
 function positioningPrompt(analysis, b) {
@@ -203,13 +207,13 @@ async function positioningPoll(token, b) {
     return { type: 'positioning', status: 'done', items: positioningItems(res?.answer ?? res), link };
   }
   const since = Number(token.slice(4)) || 0;
-  const list = await cookEither('workflows.runs', { workflowId: POSITIONING_WORKFLOW, limit: 10 }, { workflow_id: POSITIONING_WORKFLOW, limit: 10 });
+  const list = await cookEither('workflows.runs', { id: POSITIONING_WORKFLOW, limit: 10 }, { workflowId: POSITIONING_WORKFLOW, limit: 10 });
   const runs = (list?.runs || []).filter(x => !x.sandbox && (x.startedAt || x.createdAt || 0) >= since);
   const run = runs[runs.length - 1];
   if (!run) return { type: 'positioning', status: 'running', thread_id: token, stage: 'Waiting for the Cook routine to start' };
   if (run.status === 'failed' || run.status === 'error' || run.error) return { type: 'positioning', status: 'error', error: run.error || 'The Cook routine failed' };
   if (run.status !== 'done' && run.status !== 'finished') return { type: 'positioning', status: 'running', thread_id: token, stage: 'Cook is reading the website' };
-  const trace = await cookEither('workflows.trace', { runId: run.id }, { run_id: run.id });
+  const trace = await cookEither('workflows.trace', { id: run.id }, { runId: run.id }, { run_id: run.id });
   const out = (trace?.steps || []).map(st => typeof st.output === 'string' ? st.output : st.output ? JSON.stringify(st.output) : '').filter(Boolean).join('\n\n');
   if (!out) return { type: 'positioning', status: 'error', error: 'The Cook routine finished without an analysis' };
   const link = (out.match(/https?:\/\/[^\s)\]]*trycook[^\s)\]]*/i) || [])[0] || '';
