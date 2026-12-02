@@ -1,5 +1,1 @@
-{
-  "functions": {
-    "api/research.js": { "maxDuration": 60 }
-  }
-}
+{"functions":{"api/research.js":{"maxDuration":60},"api/builder.js":{"maxDuration":60}}}
