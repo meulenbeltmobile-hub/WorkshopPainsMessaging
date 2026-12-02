@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>List builder | AAIA</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23111f42'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='%23ffa600' font-family='Arial' font-weight='700'>LB</text></svg>">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6fa;color:#142142;font:14px Inter,Arial,sans-serif}
+header{height:64px;background:#111f42;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 4%;gap:16px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:14px}
+.mark{font-size:26px;letter-spacing:-6px;color:#f4a000;margin-right:6px;transform:skew(-13deg)}
+.op{font-size:10px;letter-spacing:.12em;text-transform:uppercase;background:#ffa600;color:#142142;border-radius:20px;padding:4px 9px;font-weight:800}
+.hright{display:flex;align-items:center;gap:10px;font-size:12px;color:#cbd5e8}
+.hright select{width:auto;padding:7px 10px;font-size:12px}
+.keys span{display:inline-block;margin-left:6px;padding:3px 8px;border-radius:12px;background:#26385e;font-weight:700;font-size:11px}
+.keys span.on{background:#1f7a4d;color:#fff}
+main{max-width:1320px;margin:auto;padding:26px 4% 80px}
+.tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.tab{border:1px solid #d5deeb;background:#fff;border-radius:8px;padding:10px 16px;font:700 13px Inter;cursor:pointer;color:#243454}
+.tab b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid #9aa7bf;margin-right:8px;font-size:11px}
+.tab.active{background:#111f42;color:#fff;border-color:#111f42}.tab.active b{background:#ffa600;border-color:#ffa600;color:#142142}
+.tab em{font-style:normal;font-weight:600;color:#7b879b;margin-left:6px;font-size:12px}.tab.active em{color:#cbd5e8}
+h1{font-size:26px;letter-spacing:-.035em;margin:4px 0 4px}h2{font-size:17px;margin:0 0 4px;letter-spacing:-.02em}
+p,.hint{color:#5a6780;line-height:1.5}.hint{font-size:12px;margin:4px 0}
+.panel{background:#fff;border:1px solid #e1e6ee;border-radius:12px;padding:20px 22px;margin:14px 0;box-shadow:0 4px 18px #13254b08}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{display:block;font-size:12px;font-weight:700;color:#394864;margin:10px 0 6px}
+input,textarea,select{font:13px Inter,Arial;width:100%;border:1px solid #d4dce8;border-radius:7px;background:#fff;padding:9px 11px;color:#142142}
+textarea{min-height:64px;resize:vertical;line-height:1.45}
+input:focus,textarea:focus,select:focus{outline:2px solid #a8c8ff;border-color:#4883eb}
+button,.upload{border:1px solid #d5deeb;border-radius:7px;padding:9px 13px;background:#fff;color:#243454;font:700 12.5px Inter;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:#ffa600;border-color:#ffa600;color:#142142}.subtle{background:#eff4fb}.danger{color:#b3261e}
+.buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #d5deeb;border-radius:20px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;margin:0;color:#243454}
+.chip input{width:auto;margin:0}
+.chip.on{background:#e8efff;border-color:#8fb0ec}
+.msg{font-size:12.5px;margin-left:6px;color:#5a6780}.msg.err{color:#b3261e}.msg.ok{color:#1f7a4d}
+.note{background:#fff8e9;border:1px solid #f5d99e;border-radius:8px;padding:10px 14px;color:#674a15;font-size:12.5px;line-height:1.5;margin-top:10px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.views{display:flex;gap:4px}.views button{padding:6px 10px;font-size:12px}.views button.on{background:#111f42;color:#fff;border-color:#111f42}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7b879b;padding:8px 8px;border-bottom:1px solid #e1e6ee;white-space:nowrap}
+td{padding:8px 8px;border-bottom:1px solid #eef1f6;vertical-align:top}
+tr.approved td{background:#f0faf4}tr.rejected td{opacity:.45}
+td a{color:#315ca7;text-decoration:none}td a:hover{text-decoration:underline}
+.src{font-size:10.5px;font-weight:700;border-radius:10px;padding:2px 7px;background:#eef2f8;color:#526079;white-space:nowrap}
+.decide{white-space:nowrap}.decide button{padding:5px 9px;font-size:12px}
+.decide .yes.on{background:#1f7a4d;border-color:#1f7a4d;color:#fff}.decide .no.on{background:#b3261e;border-color:#b3261e;color:#fff}
+.empty{color:#7b879b;padding:16px 4px;font-size:13px}
+.counts{display:flex;gap:16px;flex-wrap:wrap}.counts div{background:#f4f6fa;border-radius:8px;padding:10px 14px}.counts b{display:block;font-size:20px}
+.gate{max-width:420px;margin:80px auto}
+.small{font-size:11.5px;color:#7b879b}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+@media(max-width:900px){.grid,.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><span class="mark">///</span><span>AAIA / <span id="hCust">List builder</span></span><span class="op">Operator only</span></div>
+ <div class="hright"><span>Workshop</span><select id="ws"></select><span class="keys" id="keys"></span></div>
+</header>
+<main id="app"></main>
+<script>
+'use strict';
+// ---------- helpers ----------
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lines=s=>String(s||'').split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
+const uid=()=>Math.random().toString(36).slice(2,10);
+function domainOf(u){u=String(u||'').trim().toLowerCase();if(!u)return '';try{return new URL(/^https?:\/\//.test(u)?u:'https://'+u).hostname.replace(/^www\./,'')}catch(e){return ''}}
+function liUrl(u){u=String(u||'').trim();if(!u)return '';if(!/^https?:\/\//i.test(u))u='https://'+u;try{const x=new URL(u);if(!/(^|\.)linkedin\.com$/i.test(x.hostname))return '';const m=x.pathname.match(/^\/in\/([^/?#]+)/i);return m?'https://www.linkedin.com/in/'+decodeURIComponent(m[1]).replace(/\/$/,''):''}catch(e){return ''}}
+function href(u){u=String(u||'').trim();if(!u)return '';if(!/^https?:\/\//i.test(u))u='https://'+u;try{const x=new URL(u);return /^https?:$/.test(x.protocol)?x.href:''}catch(e){return ''}}
+
+// ---------- workshop data (same browser, same site as the workshop page) ----------
+const wsKeys=()=>Object.keys(localStorage).filter(k=>k.startsWith('aai-workshop-')).sort();
+let wsKey=localStorage.getItem('aai-builder-ws')||wsKeys()[0]||'';
+let ws={},st={};
+function loadWs(){try{ws=JSON.parse(localStorage.getItem(wsKey)||'{}')}catch(e){ws={}}
+ const bk='aai-builder-'+(wsKey.replace(/^aai-workshop-/,'')||'default');
+ try{st=JSON.parse(localStorage.getItem(bk)||'{}')}catch(e){st={}}
+ st._key=bk;st.companies=st.companies||[];st.persons=st.persons||[];
+ if(!st.cf)st.cf=icpFilters();if(!st.pf)st.pf=personaFilters();
+ if(st.excl==null)st.excl=defaultExcl();if(!st.cook)st.cook={campaign:[ws.company,ws.project].filter(Boolean).join(' – ')||'Prospects',clientId:''}}
+function save(){const k=st._key;localStorage.setItem(k,JSON.stringify(st))}
+const crmName=()=>((ws.integ&&ws.integ.crm&&ws.integ.crm.detail)||'').trim()||'CRM';
+
+// ICP → Apollo filters
+const EMP=[['1,10','1–10'],['11,50','11–50'],['51,200','51–200'],['201,1000','201–1,000'],['1001,5000','1,001–5,000'],['5001,1000000','5,000+']];
+const REV={'Under €2M':['','2000000'],'€2M–10M':['2000000','10000000'],'€10M–50M':['10000000','50000000'],'€50M–250M':['50000000','250000000'],'€250M–1B':['250000000','1000000000'],'Over €1B':['1000000000','']};
+const SEN=[['owner','Owner'],['founder','Founder'],['c_suite','C-suite'],['partner','Partner'],['vp','VP'],['head','Head'],['director','Director'],['manager','Manager'],['senior','Senior'],['entry','Entry']];
+function icpFilters(){const e=EMP.find(x=>x[1]===ws.icpEmployees);const r=REV[ws.icpRevenue]||['',''];
+ return {locations:lines(ws.icpGeo).join('\n'),notLocations:'',employees:e?[e[0]]:[],keywords:lines(ws.icpVertical).join('\n'),notKeywords:'',revenueMin:r[0],revenueMax:r[1],perPage:25}}
+function personaFilters(){const t=new Set();(ws.personas||[]).forEach(p=>p.name&&t.add(p.name.trim()));
+ Object.values(ws.taskInfo||{}).forEach(i=>{const c=i&&i.camp;if(!c||!(c.channels||[]).includes('email'))return;const r=c.plays&&c.plays.email&&c.plays.email.pRoles;lines(r).forEach(x=>t.add(x))});
+ return {titles:[...t].join('\n'),seniorities:[],locations:'',strict:false,perPage:50}}
+function defaultExcl(){const d=new Set();const own=domainOf(ws.website);if(own)d.add(own);(ws.competitors||[]).forEach(c=>{const x=domainOf(c.url);if(x)d.add(x)});return [...d].join('\n')}
+function exclSet(){const s=new Set();lines(st.excl).forEach(x=>{s.add(x.toLowerCase());const d=domainOf(x);if(d)s.add(d)});return s}
+const isExcluded=(c,ex=exclSet())=>(c.domain&&ex.has(c.domain.toLowerCase()))||(c.name&&ex.has(c.name.toLowerCase()));
+
+// ---------- server ----------
+let token=localStorage.getItem('aai-operator-token')||'';let server={checked:false,ok:false,apollo:false,kaspr:false,cook:false,err:''};
+async function api(body){const r=await fetch('/api/builder',{method:'POST',headers:{'Content-Type':'application/json','x-operator-token':token},body:JSON.stringify(body)});
+ const j=await r.json().catch(()=>({error:'Server answered '+r.status}));if(r.status===401){token='';localStorage.removeItem('aai-operator-token');render();throw new Error('Access code required')}
+ if(!r.ok)throw new Error(j.error||('Server answered '+r.status));return j}
+async function checkServer(){if(location.protocol==='file:'){server={checked:true,ok:false,err:'Opened as a file: only CSV and paste work here.'};return}
+ try{const r=await fetch('/api/builder',{method:'POST',headers:{'Content-Type':'application/json','x-operator-token':token},body:JSON.stringify({action:'status'})});
+  if(r.status===404||r.status===405){server={checked:true,ok:false,off:true,err:'The list builder is not enabled on this deployment (OPERATOR_TOKEN is not set).'};return}
+  if(r.status===401){server={checked:true,ok:false,needToken:true};return}
+  const j=await r.json();server={checked:true,ok:true,...j}}catch(e){server={checked:true,ok:false,err:'Server not reachable: only CSV and paste work here.'}}}
+
+// ---------- CSV ----------
+function parseCsv(text){text=text.replace(/^﻿/,'');const first=text.split(/\r?\n/)[0]||'';const sep=[',',';','\t'].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+ const rows=[];let row=[],cur='',q=false;for(let i=0;i<text.length;i++){const c=text[i];
+  if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+  else if(c==='"')q=true;else if(c===sep){row.push(cur);cur=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}else cur+=c}
+ if(cur||row.length){row.push(cur);rows.push(row)}
+ const head=(rows.shift()||[]).map(h=>h.trim().toLowerCase());return rows.filter(r=>r.some(x=>x.trim())).map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]||'').trim()])))}
+const pick=(o,...names)=>{for(const n of names){const k=Object.keys(o).find(k=>k===n);if(k&&o[k])return o[k]}for(const n of names){const k=Object.keys(o).find(k=>k.includes(n));if(k&&o[k])return o[k]}return ''};
+function csvCompany(o,source){const website=pick(o,'website','domain','company domain','url');return {key:uid(),name:pick(o,'company name','account name','name','company','organization'),domain:domainOf(website),website:href(website),
+ linkedin:pick(o,'company linkedin','linkedin'),employees:pick(o,'employees','number of employees','headcount','company size'),industry:pick(o,'industry','vertical'),city:pick(o,'city'),country:pick(o,'country'),source,status:''}}
+function csvPerson(o,source){let first=pick(o,'first name','firstname','prénom'),last=pick(o,'last name','lastname','nom');const full=pick(o,'full name','fullname','name','contact name');
+ if(!first&&full){const p=full.split(/\s+/);first=p.shift();last=p.join(' ')}
+ const website=pick(o,'company domain','website','domain');
+ return {key:uid(),firstName:first,lastName:last,title:pick(o,'job title','title','position','headline'),company:pick(o,'company name','company','account name','organization'),domain:domainOf(website)||domainOf((pick(o,'email','work email').split('@')[1])||''),
+  linkedin:liUrl(pick(o,'linkedin url','linkedin profile','linkedin','profile url','person linkedin url')),email:pick(o,'email','work email','professional email','e-mail'),phone:pick(o,'phone','mobile','phone number'),source,status:''}}
+function readFile(input,fn){const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{fn(parseCsv(String(r.result)));input.value=''};r.readAsText(f)}
+function download(name,rows){if(!rows.length)return;const cols=Object.keys(rows[0]);const cell=v=>{v=String(v??'');return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const blob=new Blob(['﻿'+[cols.join(','),...rows.map(r=>cols.map(c=>cell(r[c])).join(','))].join('\n')],{type:'text/csv;charset=utf-8'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+
+// ---------- state helpers ----------
+let tab=localStorage.getItem('aai-builder-tab')||'c',cView='review',pView='review',cMsg='',pMsg='',xMsg='',busy='';
+const approvedCos=()=>st.companies.filter(c=>c.status==='yes');
+const approvedPs=()=>st.persons.filter(p=>p.status==='yes');
+const fullName=p=>[p.firstName,p.lastName||p.lastNameHint].filter(Boolean).join(' ');
+function addCompanies(list){const ex=exclSet();const have=new Map(st.companies.map(c=>[(c.domain||c.name||'').toLowerCase(),c]));let n=0,x=0;
+ list.forEach(c=>{const k=(c.domain||c.name||'').toLowerCase();if(!k)return;if(isExcluded(c,ex)){x++;return}const old=have.get(k);
+  if(old){['id','website','linkedin','employees','industry','city','country','revenue'].forEach(f=>{if(!old[f]&&c[f])old[f]=c[f]});return}
+  const nc={key:uid(),status:'',...c};st.companies.push(nc);have.set(k,nc);n++});save();return {n,x}}
+function addPersons(list){const have=new Map();st.persons.forEach(p=>{[p.id,p.linkedin,p.email&&p.email.toLowerCase(),(fullName(p)+'|'+(p.company||'')).toLowerCase()].filter(Boolean).forEach(k=>have.set(k,p))});let n=0;
+ list.forEach(p=>{const ks=[p.id,p.linkedin,p.email&&p.email.toLowerCase(),(fullName(p)+'|'+(p.company||'')).toLowerCase()].filter(Boolean);if(!ks.length||!(p.firstName||p.linkedin||p.email))return;
+  const old=ks.map(k=>have.get(k)).find(Boolean);if(old){['id','title','linkedin','email','phone','company','domain','lastName'].forEach(f=>{if(!old[f]&&p[f])old[f]=p[f]});return}
+  const np={key:uid(),status:'',...p};st.persons.push(np);ks.forEach(k=>have.set(k,np));n++});save();return n}
+
+// ---------- render ----------
+function render(){
+ const sel=$('#ws');const keys=wsKeys();sel.innerHTML=keys.length?keys.map(k=>`<option value="${esc(k)}"${k===wsKey?' selected':''}>${esc(k.replace(/^aai-workshop-/,''))}</option>`).join(''):'<option value="">No workshop on this browser</option>';
+ sel.onchange=()=>{wsKey=sel.value;localStorage.setItem('aai-builder-ws',wsKey);loadWs();render()};
+ $('#hCust').textContent=[ws.company,ws.project].filter(Boolean).join(' / ')||'List builder';
+ $('#keys').innerHTML=server.ok?['apollo','kaspr','cook'].map(k=>`<span class="${server[k]?'on':''}">${k[0].toUpperCase()+k.slice(1)}</span>`).join(''):'';
+ const app=$('#app');
+ if(server.off){app.innerHTML=`<div class="panel gate"><h2>Not available</h2><p>${esc(server.err)}</p></div>`;return}
+ if(server.needToken||(!token&&server.ok===false&&server.needToken)){app.innerHTML=`<div class="panel gate"><h2>Operator access code</h2><p class="hint">The code set as OPERATOR_TOKEN on this deployment.</p><input id="tok" type="password" autocomplete="off"><div class="buttons"><button class="primary" id="tokGo">Continue</button></div></div>`;
+  const go=async()=>{token=$('#tok').value.trim();localStorage.setItem('aai-operator-token',token);await checkServer();render()};$('#tokGo').onclick=go;$('#tok').onkeydown=e=>{if(e.key==='Enter')go()};$('#tok').focus();return}
+ const nc=approvedCos().length,np=approvedPs().length;
+ app.innerHTML=`<div class="tabs">
+  <button class="tab${tab==='c'?' active':''}" data-tab="c"><b>1</b>Companies<em>${nc} approved</em></button>
+  <button class="tab${tab==='p'?' active':''}" data-tab="p"><b>2</b>Persons<em>${np} approved</em></button>
+  <button class="tab${tab==='x'?' active':''}" data-tab="x"><b>3</b>Export</button></div>
+  ${server.ok?'':`<div class="note">${esc(server.err||'Server not reachable.')}</div>`}
+  <div id="body"></div>`;
+ $$('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;localStorage.setItem('aai-builder-tab',tab);render()});
+ ({c:renderCompanies,p:renderPersons,x:renderExport})[tab]()}
+
+function decide(status){return `<span class="decide"><button class="yes${status==='yes'?' on':''}" data-yes title="Approve">✓</button> <button class="no${status==='no'?' on':''}" data-no title="Reject">✗</button></span>`}
+function viewBar(view,arr,id){const c={review:arr.filter(x=>!x.status).length,yes:arr.filter(x=>x.status==='yes').length,no:arr.filter(x=>x.status==='no').length,all:arr.length};
+ return `<div class="views" id="${id}">${[['review','To review'],['yes','Approved'],['no','Rejected'],['all','All']].map(([k,l])=>`<button data-v="${k}" class="${view===k?'on':''}">${l} (${c[k]})</button>`).join('')}</div>`}
+const inView=(x,v)=>v==='all'||(v==='review'?!x.status:x.status===v);
+
+// ---------- 1. Companies ----------
+function renderCompanies(){const f=st.cf,crm=crmName();
+ $('#body').innerHTML=`<h1>Companies</h1><p class="intro">Filters start from the workshop's Ideal Customer Profile. Review each company: only approved companies go to the persons step.</p>
+ <div class="panel"><div class="bar"><h2>Search Apollo</h2><button class="subtle" id="cReset">Reset to ICP</button></div>
+  <div class="grid">
+   <div><label>Locations</label><textarea data-cf="locations" placeholder="One per line, e.g. France, Belgium, Paris"></textarea></div>
+   <div><label>Exclude locations</label><textarea data-cf="notLocations" placeholder="One per line"></textarea></div>
+   <div><label>Keywords (vertical, activity)</label><textarea data-cf="keywords" placeholder="One per line, e.g. logistics, SaaS"></textarea></div>
+   <div><label>Exclude keywords</label><textarea data-cf="notKeywords" placeholder="One per line, e.g. staffing, consulting"></textarea></div>
+   <div><label>Revenue (USD in Apollo)</label><div class="grid2"><input data-cf="revenueMin" placeholder="Min, e.g. 2000000" inputmode="numeric"><input data-cf="revenueMax" placeholder="Max" inputmode="numeric"></div>
+    <label>Results per page</label><select data-cf="perPage"><option>10</option><option>25</option><option>50</option><option>100</option></select></div>
+   <div><label>Employees</label><div class="chips">${EMP.map(([v,l])=>`<label class="chip${f.employees.includes(v)?' on':''}"><input type="checkbox" data-emp="${v}"${f.employees.includes(v)?' checked':''}>${l}</label>`).join('')}</div></div>
+  </div>
+  ${ws.icpPriority?`<p class="hint">Priority criteria from the ICP (check them when reviewing): ${esc(lines(ws.icpPriority).join(' · '))}</p>`:''}
+  <div class="buttons"><button class="primary" id="cSearch"${server.apollo?'':' disabled'}>Search</button><button id="cMore"${server.apollo&&st.cPage&&(!st.cTotalPages||st.cPage<st.cTotalPages)?'':' disabled'}>Next page${st.cPage?` (${st.cPage+1}${st.cTotalPages?' of '+st.cTotalPages:''})`:''}</button>
+   <span class="small">1 Apollo credit per page.</span><span class="msg" id="cMsg">${esc(cMsg)}</span></div></div>
+ <div class="grid2">
+  <div class="panel"><h2>Add companies from a file</h2><p class="hint">A CSV export from ${esc(crm)}, Apollo, Sales Navigator or any list. Needs a company name or website column.</p>
+   <div class="buttons"><label class="upload">To select from ${esc(crm)} (CSV)<input type="file" accept=".csv,.txt" id="cCsvCrm" hidden></label><label class="upload">Other list (CSV)<input type="file" accept=".csv,.txt" id="cCsv" hidden></label></div>
+   <label>Or paste websites or names</label><textarea id="cPaste" placeholder="One per line: acme.com or Acme SA"></textarea><div class="buttons"><button id="cPasteGo">Add</button></div></div>
+  <div class="panel"><h2>Never include</h2><p class="hint">Websites or exact company names, one per line. Starts with the customer and its competitors. Add existing customers from ${esc(crm)} to avoid contacting them.</p>
+   <textarea id="excl" style="min-height:110px"></textarea><div class="buttons"><label class="upload">Add from CSV<input type="file" accept=".csv,.txt" id="exCsv" hidden></label><span class="small" id="exCount"></span></div></div>
+ </div>
+ <div class="panel"><div class="bar"><h2>Companies to approve</h2>${viewBar(cView,st.companies,'cViews')}</div>
+  <div class="buttons" style="margin:0 0 8px"><button id="cAllYes">Approve all shown</button><button id="cAllNo">Reject all shown</button><button class="danger" id="cClear">Remove rejected</button></div>
+  <div id="cTable"></div></div>`;
+ $$('[data-cf]').forEach(i=>{i.value=f[i.dataset.cf]??'';i.oninput=i.onchange=()=>{f[i.dataset.cf]=i.value;save()}});
+ $$('[data-emp]').forEach(c=>c.onchange=()=>{const s=new Set(f.employees);c.checked?s.add(c.dataset.emp):s.delete(c.dataset.emp);f.employees=[...s];save();c.parentElement.classList.toggle('on',c.checked)});
+ $('#cReset').onclick=()=>{st.cf=icpFilters();st.cPage=0;save();render()};
+ const search=async page=>{cMsg='Searching…';$('#cMsg').className='msg';$('#cMsg').textContent=cMsg;$('#cSearch').disabled=$('#cMore').disabled=true;
+  try{const j=await api({action:'companies',...f,employees:f.employees,page});const r=addCompanies(j.companies);st.cPage=j.page||page;st.cTotalPages=j.totalPages;save();
+   cMsg=`${j.companies.length} found${j.total!=null?' of '+j.total.toLocaleString('en')+' in total':''}: ${r.n} new${r.x?`, ${r.x} excluded`:''}.`}
+  catch(e){cMsg='Search failed: '+e.message}render()};
+ $('#cSearch').onclick=()=>search(1);$('#cMore').onclick=()=>search((st.cPage||0)+1);
+ const fromCsv=src=>rows=>{const r=addCompanies(rows.map(o=>csvCompany(o,src)));cMsg=`${r.n} companies added from the file${r.x?`, ${r.x} excluded`:''}.`;render()};
+ $('#cCsvCrm').onchange=e=>readFile(e.target,fromCsv(crm));$('#cCsv').onchange=e=>readFile(e.target,fromCsv('List'));
+ $('#cPasteGo').onclick=()=>{const r=addCompanies(String($('#cPaste').value).split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const d=/\./.test(x)&&!/\s/.test(x)?domainOf(x):'';return {name:d?'':x,domain:d,website:d?'https://'+d:'',source:'Pasted'}}));cMsg=`${r.n} companies added${r.x?`, ${r.x} excluded`:''}.`;render()};
+ const ex=$('#excl');ex.value=st.excl;const cnt=()=>$('#exCount').textContent=lines(st.excl).length+' excluded';cnt();
+ ex.oninput=()=>{st.excl=ex.value;save();cnt()};ex.onchange=()=>{const s=exclSet();st.companies.forEach(c=>{if(isExcluded(c,s))c.status='no'});save();render()};
+ $('#exCsv').onchange=e=>readFile(e.target,rows=>{const add=rows.map(o=>{const c=csvCompany(o,'');return c.domain||c.name}).filter(Boolean);st.excl=[...new Set([...lines(st.excl),...add])].join('\n');const s=exclSet();st.companies.forEach(c=>{if(isExcluded(c,s))c.status='no'});save();render()});
+ $$('#cViews [data-v]').forEach(b=>b.onclick=()=>{cView=b.dataset.v;render()});
+ const shown=()=>st.companies.filter(c=>inView(c,cView));
+ $('#cAllYes').onclick=()=>{shown().forEach(c=>c.status='yes');save();render()};$('#cAllNo').onclick=()=>{shown().forEach(c=>c.status='no');save();render()};
+ $('#cClear').onclick=()=>{st.companies=st.companies.filter(c=>c.status!=='no');save();render()};
+ const rows=shown();
+ $('#cTable').innerHTML=rows.length?`<table><thead><tr><th></th><th>Company</th><th>Website</th><th>Employees</th><th>Industry</th><th>Location</th><th>Source</th></tr></thead><tbody>${rows.map(c=>`<tr data-k="${c.key}" class="${c.status==='yes'?'approved':c.status==='no'?'rejected':''}">
+  <td>${decide(c.status)}</td><td><b>${esc(c.name||c.domain)}</b>${href(c.linkedin)?` · <a target="_blank" rel="noopener" href="${esc(href(c.linkedin))}">LinkedIn</a>`:''}</td>
+  <td>${c.domain?`<a target="_blank" rel="noopener" href="${esc(href(c.website||c.domain))}">${esc(c.domain)}</a>`:''}</td><td>${esc(c.employees)}</td><td>${esc(c.industry)}</td><td>${esc([c.city,c.country].filter(Boolean).join(', '))}</td><td><span class="src">${esc(c.source||'Apollo')}</span></td></tr>`).join('')}</tbody></table>`
+  :`<div class="empty">${st.companies.length?'Nothing in this view.':'No companies yet: search Apollo, add a file or paste a list.'}</div>`;
+ $$('#cTable tr[data-k]').forEach(tr=>{const c=st.companies.find(x=>x.key===tr.dataset.k);tr.querySelector('[data-yes]').onclick=()=>{c.status=c.status==='yes'?'':'yes';save();render()};tr.querySelector('[data-no]').onclick=()=>{c.status=c.status==='no'?'':'no';save();render()}})}
+
+// ---------- 2. Persons ----------
+function renderPersons(){const f=st.pf,cos=approvedCos(),crm=crmName();const withId=cos.filter(c=>c.id||c.domain);
+ $('#body').innerHTML=`<h1>Persons</h1><p class="intro">Roles start from the workshop personas. Find people at the ${cos.length} approved compan${cos.length===1?'y':'ies'}, add LinkedIn profiles or a file, then approve.</p>
+ <div class="panel"><div class="bar"><h2>Search Apollo at approved companies</h2><button class="subtle" id="pReset">Reset to personas</button></div>
+  <div class="grid">
+   <div><label>Job titles</label><textarea data-pf="titles" placeholder="One per line, e.g. Head of Sales"></textarea><label class="chip" style="margin-top:6px"><input type="checkbox" id="strict"${f.strict?' checked':''}>Exact titles only</label></div>
+   <div><label>Seniority</label><div class="chips">${SEN.map(([v,l])=>`<label class="chip${f.seniorities.includes(v)?' on':''}"><input type="checkbox" data-sen="${v}"${f.seniorities.includes(v)?' checked':''}>${l}</label>`).join('')}</div></div>
+   <div><label>Person locations (optional)</label><textarea data-pf="locations" placeholder="One per line"></textarea><label>Results per page</label><select data-pf="perPage"><option>25</option><option>50</option><option>100</option></select></div>
+  </div>
+  <div class="buttons"><button class="primary" id="pSearch"${server.apollo&&withId.length?'':' disabled'}>Search</button><button id="pMore"${server.apollo&&st.pPage&&(!st.pTotalPages||st.pPage<st.pTotalPages)?'':' disabled'}>Next page${st.pPage?` (${st.pPage+1}${st.pTotalPages?' of '+st.pTotalPages:''})`:''}</button>
+   <span class="small">Free in Apollo. Last names and emails come with enrichment below.</span><span class="msg" id="pMsg">${esc(pMsg)}</span></div></div>
+ <div class="grid2">
+  <div class="panel"><h2>Add LinkedIn profiles</h2><p class="hint">From your LinkedIn search: one profile per line, as URL or URL, name, title, company.</p>
+   <textarea id="liPaste" placeholder="https://www.linkedin.com/in/jane-doe, Jane Doe, Head of Sales, Acme"></textarea><div class="buttons"><button id="liGo">Add</button></div></div>
+  <div class="panel"><h2>Add persons from a file</h2><p class="hint">A CSV export from ${esc(crm)}, Kaspr, Apollo or Sales Navigator. Columns such as first name, last name, title, company, email, LinkedIn.</p>
+   <div class="buttons"><label class="upload">To select from ${esc(crm)} (CSV)<input type="file" accept=".csv,.txt" id="pCsvCrm" hidden></label><label class="upload">Other list (CSV)<input type="file" accept=".csv,.txt" id="pCsv" hidden></label></div></div>
+ </div>
+ <div class="panel"><div class="bar"><h2>Persons to approve</h2>${viewBar(pView,st.persons,'pViews')}</div>
+  <div class="buttons" style="margin:0 0 8px"><button id="pAllYes">Approve all shown</button><button id="pAllNo">Reject all shown</button><button class="danger" id="pClear">Remove rejected</button></div>
+  <div id="pTable"></div></div>
+ <div class="panel"><h2>Contact details for approved persons</h2><p class="hint">Only approved persons without an email are sent. Both cost credits per person found.</p>
+  <div class="buttons"><button id="enApollo"${server.apollo?'':' disabled'}>Emails from Apollo</button><button id="enKaspr"${server.kaspr?'':' disabled'}>Emails from Kaspr (LinkedIn)</button><label class="chip"><input type="checkbox" id="kPhone">Include phone (Kaspr)</label><span class="msg" id="enMsg"></span></div></div>`;
+ $$('[data-pf]').forEach(i=>{i.value=f[i.dataset.pf]??'';i.oninput=i.onchange=()=>{f[i.dataset.pf]=i.value;save()}});
+ $('#strict').onchange=e=>{f.strict=e.target.checked;save()};
+ $$('[data-sen]').forEach(c=>c.onchange=()=>{const s=new Set(f.seniorities);c.checked?s.add(c.dataset.sen):s.delete(c.dataset.sen);f.seniorities=[...s];save();c.parentElement.classList.toggle('on',c.checked)});
+ $('#pReset').onclick=()=>{st.pf=personaFilters();st.pPage=0;save();render()};
+ const search=async page=>{pMsg='Searching…';$('#pMsg').textContent=pMsg;$('#pSearch').disabled=$('#pMore').disabled=true;
+  try{const j=await api({action:'people',organizationIds:withId.map(c=>c.id).filter(Boolean),domains:withId.filter(c=>!c.id).map(c=>c.domain),titles:f.titles,seniorities:f.seniorities,locations:f.locations,strict:f.strict,perPage:f.perPage,page});
+   const byId=new Map(cos.map(c=>[c.id,c]));const n=addPersons(j.people.map(p=>{const c=byId.get(p.companyId)||cos.find(c=>c.name&&p.company&&c.name.toLowerCase()===p.company.toLowerCase());return {...p,company:p.company||c?.name||'',domain:c?.domain||'',source:'Apollo'}}));
+   st.pPage=j.page||page;st.pTotalPages=j.totalPages;save();pMsg=`${j.people.length} found${j.total!=null?' of '+j.total.toLocaleString('en'):''}: ${n} new.`}
+  catch(e){pMsg='Search failed: '+e.message}render()};
+ $('#pSearch').onclick=()=>search(1);$('#pMore').onclick=()=>search((st.pPage||0)+1);
+ $('#liGo').onclick=()=>{let bad=0;const list=String($('#liPaste').value).split('\n').map(x=>x.trim()).filter(Boolean).map(l=>{const [u,name='',title='',company='']=l.split(/\s*[,;\t]\s*/);const li=liUrl(u);if(!li){bad++;return null}
+   const p=name.trim().split(/\s+/);return {linkedin:li,firstName:p.shift()||'',lastName:p.join(' '),title,company,source:'LinkedIn'}}).filter(Boolean);
+  const n=addPersons(list);pMsg=`${n} profile${n===1?'':'s'} added${bad?`, ${bad} line${bad===1?'':'s'} without a LinkedIn profile URL skipped`:''}.`;$('#liPaste').value='';render()};
+ const fromCsv=src=>rows=>{const n=addPersons(rows.map(o=>csvPerson(o,src)));pMsg=`${n} persons added from the file.`;render()};
+ $('#pCsvCrm').onchange=e=>readFile(e.target,fromCsv(crm));$('#pCsv').onchange=e=>readFile(e.target,fromCsv('List'));
+ $$('#pViews [data-v]').forEach(b=>b.onclick=()=>{pView=b.dataset.v;render()});
+ const shown=()=>st.persons.filter(p=>inView(p,pView));
+ $('#pAllYes').onclick=()=>{shown().forEach(p=>p.status='yes');save();render()};$('#pAllNo').onclick=()=>{shown().forEach(p=>p.status='no');save();render()};
+ $('#pClear').onclick=()=>{st.persons=st.persons.filter(p=>p.status!=='no');save();render()};
+ const rows=shown();
+ $('#pTable').innerHTML=rows.length?`<table><thead><tr><th></th><th>Name</th><th>Title</th><th>Company</th><th>Email</th><th>Phone</th><th>LinkedIn</th><th>Source</th></tr></thead><tbody>${rows.map(p=>`<tr data-k="${p.key}" class="${p.status==='yes'?'approved':p.status==='no'?'rejected':''}">
+  <td>${decide(p.status)}</td><td><b>${esc(fullName(p)||'—')}</b></td><td>${esc(p.title)}</td><td>${esc(p.company)}</td>
+  <td>${p.email?esc(p.email):p.hasEmail?'<span class="small">available</span>':''}${p.personalEmail?`<div class="small">${esc(p.personalEmail)}</div>`:''}</td><td>${esc(p.phone)}</td>
+  <td>${p.linkedin?`<a target="_blank" rel="noopener" href="${esc(p.linkedin)}">Profile</a>`:''}</td><td><span class="src">${esc(p.source||'')}</span></td></tr>`).join('')}</tbody></table>`
+  :`<div class="empty">${st.persons.length?'Nothing in this view.':'No persons yet.'}</div>`;
+ $$('#pTable tr[data-k]').forEach(tr=>{const p=st.persons.find(x=>x.key===tr.dataset.k);tr.querySelector('[data-yes]').onclick=()=>{p.status=p.status==='yes'?'':'yes';save();render()};tr.querySelector('[data-no]').onclick=()=>{p.status=p.status==='no'?'':'no';save();render()}});
+ const msg=(t,cls='')=>{const m=$('#enMsg');m.textContent=t;m.className='msg '+cls};
+ $('#enApollo').onclick=async()=>{const todo=approvedPs().filter(p=>!p.email);if(!todo.length)return msg('Every approved person already has an email.');
+  if(!confirm(`Ask Apollo for the email of ${todo.length} approved person${todo.length===1?'':'s'}? This uses Apollo credits (about 1 per email found).`))return;
+  let found=0,credits=0;try{for(let i=0;i<todo.length;i+=50){msg(`Enriching ${i+1}–${Math.min(i+50,todo.length)} of ${todo.length}…`);
+   const j=await api({action:'enrich',people:todo.slice(i,i+50).map(p=>({key:p.key,id:p.id,firstName:p.firstName,lastName:p.lastName,company:p.company,domain:p.domain,linkedin:p.linkedin}))});credits+=j.credits||0;
+   j.results.forEach(r=>{const p=st.persons.find(x=>x.key===r.key);if(!p||!r.found)return;if(r.linkedin)r.linkedin=liUrl(r.linkedin);['firstName','lastName','title','linkedin','company','domain'].forEach(k=>{if(r[k]&&!p[k])p[k]=r[k]});if(r.lastName)p.lastName=r.lastName;if(r.email){p.email=r.email;p.emailStatus=r.emailStatus;found++}})}
+   save();render();msg(`${found} email${found===1?'':'s'} found${credits?`, ${credits} credits used`:''}.`,'ok')}catch(e){save();render();msg('Enrichment failed: '+e.message,'err')}};
+ $('#enKaspr').onclick=async()=>{const phone=$('#kPhone').checked;const todo=approvedPs().filter(p=>p.linkedin&&(!p.email||(phone&&!p.phone)));const skip=approvedPs().filter(p=>!p.linkedin).length;
+  if(!todo.length)return msg(skip?`Kaspr needs a LinkedIn profile URL: ${skip} approved without one.`:'Nothing to enrich.');
+  if(todo.some(p=>!p.lastName))return msg('Kaspr needs full names: get last names from Apollo first, or add them.','err');
+  if(!confirm(`Ask Kaspr for the ${phone?'email and phone':'email'} of ${todo.length} approved person${todo.length===1?'':'s'}? This uses Kaspr credits.`))return;
+  let found=0;try{for(let i=0;i<todo.length;i+=25){msg(`Kaspr ${i+1}–${Math.min(i+25,todo.length)} of ${todo.length}…`);
+   const j=await api({action:'kaspr',phone,people:todo.slice(i,i+25).map(p=>({key:p.key,linkedin:p.linkedin,name:fullName(p)}))});
+   j.results.forEach(r=>{const p=st.persons.find(x=>x.key===r.key);if(!p||!r.found)return;found++;if(r.workEmail&&!p.email)p.email=r.workEmail;if(r.personalEmail)p.personalEmail=r.personalEmail;if(r.phone&&!p.phone)p.phone=r.phone})}
+   save();render();msg(`${found} of ${todo.length} found.${skip?` ${skip} approved without LinkedIn skipped.`:''}`,'ok')}catch(e){save();render();msg('Kaspr failed: '+e.message,'err')}}}
+
+// ---------- 3. Export ----------
+function renderExport(){const cos=approvedCos(),ps=approvedPs();const withLi=ps.filter(p=>p.linkedin).length,withMail=ps.filter(p=>p.email).length;
+ $('#body').innerHTML=`<h1>Export</h1><p class="intro">Approved companies and persons, ready for Cook or a file.</p>
+ <div class="panel"><div class="counts"><div><b>${cos.length}</b>companies</div><div><b>${ps.length}</b>persons</div><div><b>${withMail}</b>with email</div><div><b>${withLi}</b>with LinkedIn</div></div>
+  <div class="buttons"><button id="dlC"${cos.length?'':' disabled'}>Download companies (CSV)</button><button id="dlP"${ps.length?'':' disabled'}>Download persons (CSV)</button></div></div>
+ <div class="panel"><h2>Save to Cook as prospects</h2><p class="hint">Saves the approved persons with a LinkedIn profile in Cook Leads under a campaign name. No message is sent and no routine starts; the campaign itself is set up in Cook.</p>
+  <div class="grid2"><div><label>Campaign</label><input id="ckCamp"></div><div><label>Cook client id (optional)</label><input id="ckClient" placeholder="Default: the workspace's own client"></div></div>
+  <div class="buttons"><button class="primary" id="ckGo"${server.cook&&withLi?'':' disabled'}>Save ${withLi} to Cook</button><span class="msg" id="ckMsg">${esc(xMsg)}</span></div>
+  ${ps.length-withLi?`<p class="hint">${ps.length-withLi} approved person${ps.length-withLi===1?'':'s'} without LinkedIn: use the CSV for ${ps.length-withLi===1?'that one':'those'}.</p>`:''}</div>
+ <div class="panel"><h2>Start over</h2><p class="hint">Clears the companies and persons for this workshop on this browser. Filters stay.</p><div class="buttons"><button class="danger" id="wipe">Clear lists</button></div></div>`;
+ const day=new Date().toISOString().slice(0,10),slug=(st._key||'').replace(/^aai-builder-/,'');
+ $('#dlC').onclick=()=>download(`${slug}-companies-${day}.csv`,cos.map(c=>({company:c.name,domain:c.domain,website:c.website,linkedin:c.linkedin,employees:c.employees,industry:c.industry,city:c.city,country:c.country,source:c.source||'Apollo'})));
+ $('#dlP').onclick=()=>download(`${slug}-persons-${day}.csv`,ps.map(p=>({first_name:p.firstName,last_name:p.lastName,title:p.title,company:p.company,domain:p.domain,email:p.email,email_status:p.emailStatus||'',personal_email:p.personalEmail||'',phone:p.phone,linkedin:p.linkedin,source:p.source||''})));
+ const camp=$('#ckCamp'),cl=$('#ckClient');camp.value=st.cook.campaign;cl.value=st.cook.clientId;camp.oninput=()=>{st.cook.campaign=camp.value;save()};cl.oninput=()=>{st.cook.clientId=cl.value.trim();save()};
+ $('#ckGo').onclick=async()=>{const m=$('#ckMsg');if(!camp.value.trim()){camp.focus();return}if(!confirm(`Save ${withLi} persons to Cook under "${camp.value.trim()}"?`))return;
+  m.className='msg';m.textContent='Saving…';
+  try{const j=await api({action:'cook',campaign:camp.value,clientId:cl.value,people:ps.map(p=>({name:fullName(p),title:p.title,company:p.company,linkedin:p.linkedin,email:p.email,phone:p.phone}))});
+   xMsg=`${j.sent} sent to Cook${j.saved?`, ${j.saved} saved`:''}${j.skipped?`, ${j.skipped} without LinkedIn not sent`:''}.`;m.className='msg ok';m.textContent=xMsg}
+  catch(e){m.className='msg err';m.textContent='Cook failed: '+e.message}};
+ $('#wipe').onclick=()=>{if(!confirm('Clear all companies and persons for this workshop?'))return;st.companies=[];st.persons=[];st.cPage=st.pPage=0;save();render()}}
+
+loadWs();render();checkServer().then(render);
+</script>
+</body>
+</html>
