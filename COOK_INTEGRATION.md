@@ -42,7 +42,7 @@ All of these go through `api/research.js` → `assistant.ask`, then the page pol
 |---|---|---|---|---|
 | 3.1 | 2 Competition · **Search** (per named competitor, not "Build internally") | The 7 research fields (who they target, what they sell, positioning, how they sell, how they attract buyers, proof, gaps) + sources | `assistant.ask`, `assistant.reply` (type `competitor`) | Built, to test live |
 | 3.2 | 1 Context & goals · Participants **Find** | Role, LinkedIn URL, personal website, confidence | `assistant.ask`, `assistant.reply` (type `person`) | Built, to test live |
-| 3.3 | 1 Context & goals · **Generate from website** | Up to 5 value propositions (title + text) | `assistant.ask`, `assistant.reply` (type `valueprop`) | Built, to test live |
+| 3.3 | 1 Context & goals · **Generate from website** | Up to 5 product-market fits (segment, offering, value proposition) + link to the full analysis in the Library. Starts the Cook routine **Website product market positionings** through its inbound webhook, follows the run until done, reads its analysis and extracts the entries. | Inbound webhook (`COOK_POSITIONING_WEBHOOK`), `workflows.runs`, `workflows.trace`, `assistant.ask`, `assistant.reply` (type `positioning`) | Built, to test live |
 | 3.4 | 3 Persona & tasks · **Suggest** | Role in the organization, tasks, buying role. Today: fixed templates in the page for 6 role families. Replace with the assistant, using the company, website and selected value proposition. | `assistant.ask` (new type `persona`) | To build |
 | 3.5 | 4 Task, Pain, … · short description | One-line task description. Today: a fixed list for suggested tasks only. | `assistant.ask` (new type `task`) | To build |
 | 3.6 | 6 Messaging · **Suggest** | The message. Today: a sentence template built from pain, cost, capabilities and proof metric. Replace with the assistant, also giving it the persona, objections and the customer's knowledge in Cook. | `assistant.ask` (new type `message`), optionally `knowledge.search` for the customer's own wording | To build |
@@ -60,6 +60,10 @@ All of these go through `api/research.js` → `assistant.ask`, then the page pol
 | 4.4 | Objectives (meetings booked, pipeline value) | Read actual progress from Cook during the set-up period and show it next to the target. | `crm.meetings`, `crm.pipeline` | Later |
 
 ## 5. Campaigns (page 7) → Cook
+
+**Principle (decided 2 Dec 2026): this app only prepares; Cook executes.** Each customer connects their own tools (CRM, mailbox, LinkedIn, Meta, YouTube, Search Console) in Cook. The app never needs to know which tools are connected. Each campaign has a *Campaign types* tick per channel (Email, LinkedIn personal, LinkedIn company page, Meta Business, YouTube, Google SEO) and one prepared *play* per ticked channel: the brief Cook turns into lists, sequences, posts or ads, with a person approving in Cook.
+
+Email play fields: companies from the selected CRM and/or a new target list (criteria come from the campaign's target segment); persons extracted from the selected CRM and/or a new list, plus roles to target; optional per-company personalisation (ABM) with guidance; sender; CTA. Content creation (the emails, their number and spacing, batches) is done in Cook.
 
 Each campaign block (ranked by score) becomes a set of Cook objects. Every step should create **drafts** in Cook and let a person approve; nothing is sent from the page.
 
