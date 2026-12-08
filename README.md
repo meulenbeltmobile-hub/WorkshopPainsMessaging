@@ -25,14 +25,4 @@ Preferred: build the site with Cook (`funnels.createSite` from these files), set
 
 Where the server is not available (opened as a file, or in a preview), Search copies the research request to paste into Cook instead.
 
-## List builder (operator only)
-
-`builder.html` + `api/builder.js` build prospect lists from the workshop data in the same browser: companies from Apollo (filters taken from the ICP, never-include list starting with the customer and its competitors), CRM or other CSV exports, then persons from Apollo, pasted LinkedIn profiles or CSV, with optional emails from Apollo or Kaspr. Each company and person is approved or rejected; the approved persons are downloaded as CSV or saved in Cook as LinkedIn prospects (`crm.prospectImport`: no message is sent).
-
-It is **off** unless `OPERATOR_TOKEN` is set: without it `/api/builder` answers 404 and the page shows "Not available". Set these only on your own deployment, never on a customer's:
-
-- `OPERATOR_TOKEN` = the operator access code
-- `APOLLO_API_KEY` = Apollo API key (company search: 1 credit per page; people search: free; email enrichment: credits per email found). Apollo's search endpoints need a paid plan.
-- `KASPR_API_KEY` (optional) = Kaspr API key (credits per email or phone found). Kaspr needs a standard LinkedIn profile URL and the full name; Sales Navigator URLs do not work.
-
-The page is not linked from the workshop. Open `/builder.html` on your deployment in the browser where the workshop was filled in.
+The prospect list builder (Apollo, Kaspr) has moved to the separate leadlist repository.
