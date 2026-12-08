@@ -126,6 +126,85 @@ const TYPES = {
       confidence: ['high', 'medium', 'low'].includes(o.confidence) ? o.confidence : 'low',
     }),
   },
+  persona: {
+    required: ['name'],
+    convert: 'definition, role_in_organization, tasks_summary, tasks (array of objects with task, a short phrase starting with a verb, and in_practice, 1 or 2 sentences on what it means in practice), role_in_business_process, role_in_buying_decision',
+    site: () => '',
+    paths: [],
+    max: 0,
+    prompt: b => [
+      'Use the fulfillment-icp-segmentation skill (ICP Segmentation) to profile one buyer persona.',
+      `Company: ${b.company || 'not given'}${b.website ? ` (${b.website})` : ''}${b.project ? `, project "${b.project}"` : ''}.`,
+      `Persona: "${b.name}".`,
+      b.pmf ? `Product-market fit selected in the workshop:\n${quote(b.pmf)}` : '',
+      b.icp ? `Ideal customer profile: ${b.icp}` : '',
+      b.others ? `Other personas in this workshop (do not repeat their tasks): ${b.others}` : '',
+      'Describe this persona as a real role in the target companies, grounded in this market. No invented statistics, companies or people.',
+      'Answer ONLY with one JSON object, no other text, with exactly these keys:',
+      '* definition: 2 or 3 sentences on who this persona is and where they work (kind of company, size, department, who they report to).',
+      '* role_in_organization: 2 or 3 sentences on their goals, responsibilities and how their success is measured.',
+      '* tasks_summary: one or two sentences summarising their work.',
+      '* tasks: an array of 4 to 8 main recurring tasks, focused on the work the offer could help with. Each item is an object with: task (a short phrase starting with a verb) and in_practice (1 or 2 sentences on what this means in practice: what they actually do, with which people, documents or tools, and how often).',
+      '* role_in_business_process: 2 or 3 sentences on where they sit in the business process: what they receive, what they produce, who they hand over to.',
+      '* role_in_buying_decision: start with their role in two to four words (for example "Decision maker.", "Budget holder.", "Evaluator.", "Influencer.", "User." or "Gatekeeper."), then 1 or 2 sentences on what they need to say yes.',
+    ].filter(Boolean).join('\n'),
+    parse: o => {
+      const t = v => (notFound(v) ? '' : clip(Array.isArray(v) ? v.join(' ') : v, 1500));
+      return {
+        fields: {
+          definition: t(o.definition), role: t(o.role_in_organization), taskSummary: t(o.tasks_summary),
+          process: t(o.role_in_business_process), buying: t(o.role_in_buying_decision),
+        },
+        tasks: (Array.isArray(o.tasks) ? o.tasks : []).map(x => ({ t: clip(typeof x === 'string' ? x : x?.task || x?.title || '', 160), p: typeof x === 'string' || notFound(x?.in_practice) ? '' : clip(x?.in_practice || x?.practice || '', 800) })).filter(x => x.t && !notFound(x.t)).slice(0, 10),
+      };
+    },
+  },
+  message: {
+    required: ['name'],
+    site: () => '',
+    paths: [],
+    max: 0,
+    convert: 'message (the baseline message as one string)',
+    prompt: b => [
+      'Use the fulfillment-ads-architect skill (Ads Architect) to write ONE baseline message. Take the intake variables (ICP, offer, core problem, mechanism, proof) from the facts below; do not ask questions and skip the step-by-step approvals.',
+      `Company offering the solution: ${b.company || 'not given'}${b.website ? ` (${b.website})` : ''}.`,
+      `Persona: "${b.name}".`,
+      b.pmf ? `Product-market fit:\n${quote(b.pmf)}` : '',
+      b.icp ? `Ideal customer profile: ${b.icp}` : '',
+      b.profile ? `Pain and evidence:\n${quote(b.profile)}` : '',
+      'The message is a channel-neutral core that will later be adapted to each campaign (email, LinkedIn, ads). Write 3 to 5 sentences for a cold B2B audience: open on the pain in the persona\'s own language, state its consequence, say how the company solves it, add proof only from the evidence given, and end with a soft close without a specific call to action.',
+      'Never invent figures, clients or results. If the evidence status is Hypothesis or Collecting, do not present it as a proven result. Follow the case study usage rule: no case study numbers as the promise.',
+      'Answer ONLY with one JSON object, no other text, with the key message (one string).',
+    ].filter(Boolean).join('\n'),
+    parse: o => ({ fields: { message: notFound(o.message) ? '' : clip(Array.isArray(o.message) ? o.message.join(' ') : o.message, 2000) } }),
+  },
+  pains: {
+    required: ['name'],
+    site: () => '',
+    paths: [],
+    max: 0,
+    convert: 'pains (an array of objects with name, perceived, consequences, workaround and task), most important first',
+    prompt: b => [
+      'Use the fulfillment-icp-segmentation skill (ICP Segmentation) to identify the pains of one buyer persona.',
+      `Company offering the solution: ${b.company || 'not given'}${b.website ? ` (${b.website})` : ''}${b.project ? `, project "${b.project}"` : ''}.`,
+      `Persona: "${b.name}".`,
+      b.profile ? `Persona profile:\n${quote(b.profile)}` : '',
+      b.pmf ? `Product-market fit selected in the workshop:\n${quote(b.pmf)}` : '',
+      b.icp ? `Ideal customer profile: ${b.icp}` : '',
+      b.others ? `Pains already listed for this persona (do not repeat them): ${b.others}` : '',
+      'List 3 to 6 distinct pains this persona feels in their main tasks, in order of priority: the most acute and costly first. Ground them in this market; no invented statistics, companies or people.',
+      'Answer ONLY with one JSON object, no other text, with the key pains: an array of objects with exactly these keys:',
+      '* name: a short name for the pain, 2 to 6 words.',
+      '* perceived: the pain as the persona would say it, in their own words, first person, 1 or 2 sentences.',
+      '* consequences: the cost of the pain (time, money, risk, missed opportunities). Give figures only as clearly labelled estimates or ranges.',
+      '* workaround: what they do today instead, 1 or 2 sentences.',
+      '* task: the main task it relates to, copied from the profile, or an empty string.',
+    ].filter(Boolean).join('\n'),
+    parse: o => {
+      const t = (v, n = 1200) => (notFound(v) ? '' : clip(Array.isArray(v) ? v.join(' ') : v, n));
+      return { pains: (Array.isArray(o.pains) ? o.pains : []).map(x => ({ name: t(x?.name, 120), pain: t(x?.perceived), cost: t(x?.consequences), workaround: t(x?.workaround), task: t(x?.task, 160) })).filter(x => x.name || x.pain).slice(0, 8) };
+    },
+  },
   valueprop: {
     required: ['website'],
     site: b => b.website,
@@ -284,6 +363,17 @@ function shape(type, result) {
   return out;
 }
 
+// The persona skill may answer with a written report instead of JSON: ask Cook once more to turn it into JSON.
+async function toJsonIfProse(type, out, stage) {
+  if (!TYPES[type]?.convert || out.status !== 'done' || out.fields || out.pains || !out.raw || stage === '2') return out;
+  const ask = await cook('assistant.ask', { text: [
+    `Turn this text into ONE JSON object, no other text, with exactly these keys: ${TYPES[type].convert}. Use only what the text says; use an empty string where it says nothing.`,
+    quote(out.raw.slice(0, 7000)),
+  ].join('\n') });
+  const next = shape(type, ask);
+  return next.status === 'done' ? next : { ...next, stage: 2 };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (!process.env.COOK_API_KEY) return res.status(500).json({ error: 'COOK_API_KEY is not set on the server' });
@@ -296,6 +386,7 @@ export default async function handler(req, res) {
       const type = TYPES[raw.type] ? raw.type : 'competitor';
       const T = TYPES[type];
       const b = Object.fromEntries(['competitor', 'url', 'company', 'website', 'project', 'name', 'role'].map(k => [k, clip(raw[k], 200)]));
+      Object.assign(b, Object.fromEntries(['pmf', 'icp', 'others'].map(k => [k, clip(raw[k], 1200)])), { profile: clip(raw.profile, 3500) });
       const missing = T.required.find(k => !b[k]);
       if (missing) return res.status(400).json({ error: `${missing} is required` });
       const read = await readSite(T.site(b), T.paths, T.max);
@@ -304,16 +395,17 @@ export default async function handler(req, res) {
       b.siteText = '';
       const room = 7700 - T.prompt({ ...b, siteText: 'x' }).length;
       b.siteText = read.text.slice(0, Math.max(0, room));
+      for (const k of ['profile', 'others', 'icp', 'pmf']) { const over = T.prompt(b).length - 7900; if (over > 0 && b[k]) b[k] = b[k].slice(0, Math.max(0, b[k].length - over)); }
       if (T.needsSite && !read.text) return res.status(422).json({ error: `The website ${T.site(b)} could not be read` });
       const result = await cook('assistant.ask', { text: T.prompt(b) });
-      return res.json({ ...shape(type, result), pages: read.pages });
+      return res.json({ ...(await toJsonIfProse(type, shape(type, result), req.query?.stage)), pages: read.pages });
     }
     if (req.method === 'GET') {
       const thread_id = clip(req.query.thread, 200);
       if (!thread_id) return res.status(400).json({ error: 'thread is required' });
       if (req.query.type === 'positioning') return res.json(await positioningPoll(thread_id, { company: clip(req.query.company, 120), website: clip(req.query.website, 200) }));
       const type = TYPES[req.query.type] ? req.query.type : 'competitor';
-      return res.json(shape(type, await cook('assistant.reply', { threadId: thread_id })));
+      return res.json(await toJsonIfProse(type, shape(type, await cook('assistant.reply', { threadId: thread_id })), req.query.stage));
     }
     res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ error: 'Method not allowed' });
