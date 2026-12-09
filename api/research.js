@@ -376,10 +376,19 @@ async function toJsonIfProse(type, out, stage) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  // Pre-filled workshop for this deployment: WORKSHOP_SEED is the path of a JSON file on the Cook drive.
+  // The file stays on the Cook drive (not in the public repository) and is served only with the access code.
+  if (req.method === 'GET' && req.query?.seed && !process.env.WORKSHOP_SEED) return res.status(404).json({ error: 'No pre-filled workshop' });
   if (!process.env.COOK_API_KEY) return res.status(500).json({ error: 'COOK_API_KEY is not set on the server' });
   if (process.env.WORKSHOP_TOKEN && req.headers['x-workshop-token'] !== process.env.WORKSHOP_TOKEN)
     return res.status(401).json({ error: 'Access code required' });
   try {
+    if (req.method === 'GET' && req.query?.seed) {
+      const f = await cook('drive.read', { path: process.env.WORKSHOP_SEED });
+      const text = f && (typeof f === 'string' ? f : f.content);
+      if (!text) return res.status(404).json({ error: 'Pre-filled workshop not found' });
+      return res.json({ data: JSON.parse(text) });
+    }
     if (req.method === 'POST') {
       const raw = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
       if (raw.type === 'positioning') return res.json(await positioningStart({ website: clip(raw.website, 200), company: clip(raw.company, 120), project: clip(raw.project, 120) }));
