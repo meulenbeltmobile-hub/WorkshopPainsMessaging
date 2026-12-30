@@ -101,3 +101,20 @@ Each campaign block (ranked by score) becomes a set of Cook objects. Every step 
 3. Wrong or missing access code: every route answers 401 and spends nothing.
 4. 61st research call in an hour: the page shows Cook's 429 message, not a broken state.
 5. "Send to Cook" twice on the same campaign: updates, no duplicates.
+
+## Saved workshop on the Cook drive
+
+- **Draft cache:** every change is kept in the browser (localStorage) as a draft.
+- **Save to Cook** (header button) overwrites one record per deployment on the Cook drive. By default it is `workshops/records/<vercel-project>.json`; set `WORKSHOP_RECORD` to choose another path. The record holds `format`, `document` and `data` (no per-person `uiState`).
+- **Conflicts:** if someone else saved since this browser last loaded or saved, the app asks before overwriting. The record's `document.version` always moves forward.
+- **Loading:** a first-time visitor gets the saved record (or, if there is none, the `WORKSHOP_SEED` pre-filled file). A browser with no unsaved changes picks up a newer record automatically; one with unsaved changes sees a banner to load it or keep its draft.
+- **Named copies:** "Save a named copy on Cook" writes `…/<record>/exports/<name>-<date-time>.json` and never replaces an existing file. "Export workshop file" downloads a file named with the date, time and version, so exports never share a name.
+
+## One Cook site per customer, one shared code base
+
+- **Shared app and API:** the Vercel project `workshop-pains-messaging` serves the app (`index.html`) and the API (`/api/research`) for every customer. A push to `main` updates all customers at once.
+- **Customer list:** `api/_customers.js` holds each customer's slug, display name, pre-filled file (`seed`) and saved workshop (`record`) on the Cook drive. Add a customer there.
+- **Access codes:** set the `WORKSHOP_TOKENS` environment variable on the shared Vercel project, as JSON: `{"tokwise":"…","kairntech":"…","dcbrain":"…"}`. A customer without a code is refused (503). Each code only opens its own customer's data.
+- **Cook pages:** `node cook-sites/build.mjs` writes `cook-sites/<slug>/index.html`, a 1 KB page with the customer's settings that loads the shared app. Publish that page as the customer's Cook site (site_create, then site_publish). It only needs republishing if the customer's settings change, not for app releases.
+- **Allowed addresses:** the API answers pages on `*.f.trycook.app`, Cook previews (`*.preview.bl.run`), `*.vercel.app` and localhost. Add a custom domain with `WORKSHOP_ORIGINS` (comma-separated).
+- The earlier per-customer Vercel projects keep working unchanged (no customer slug: they use their own variables).

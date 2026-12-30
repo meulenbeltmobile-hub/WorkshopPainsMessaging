@@ -1,3 +1,4 @@
+import CUSTOMERS from './_customers.js';
 // Research through the Cook API: competitors, participants and value propositions.
 // The Cook key stays here, on the server: set COOK_API_KEY in the host's environment variables.
 // Optional: set WORKSHOP_TOKEN to require a shared access code from the page.
@@ -374,17 +375,108 @@ async function toJsonIfProse(type, out, stage) {
   return next.status === 'done' ? next : { ...next, stage: 2 };
 }
 
+
+// Saved workshop on the Cook drive: one record per deployment, overwritten on each save.
+// WORKSHOP_RECORD sets its path; by default it is named after this Vercel project.
+// Named copies go next to it, in an exports folder, and are never overwritten.
+const MAX_DOC = 190000; // drive.write keeps 200 KB
+function recordPath() {
+  if (process.env.WORKSHOP_RECORD) return process.env.WORKSHOP_RECORD;
+  const host = (process.env.VERCEL_PROJECT_PRODUCTION_URL || '').split('.')[0];
+  const slug = (host || process.env.VERCEL_PROJECT_ID || 'workshop').toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+  return `workshops/records/${slug}.json`;
+}
+async function readDrive(path) {
+  try {
+    const f = await cook('drive.read', { path });
+    const text = f && (typeof f === 'string' ? f : f.content);
+    return text ? text : null;
+  } catch (e) {
+    if (e.status === 404 || /not\s*found|no such|does not exist|missing/i.test(e.message)) return null;
+    throw e;
+  }
+}
+function validDoc(doc) {
+  return doc && typeof doc === 'object' && doc.format === 'aaia-workshop-v1' && doc.data && typeof doc.data === 'object' && doc.document && doc.document.id;
+}
+
+// Which workshop a request is for. With a customer slug (the Cook pages send it), settings come from
+// _customers.js and WORKSHOP_TOKENS; without one (the earlier Vercel sites), from this project's variables.
+function tenant(req) {
+  const slug = String(req.headers['x-workshop-customer'] || req.query?.c || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  if (!slug) return { seed: process.env.WORKSHOP_SEED, record: recordPath(), token: process.env.WORKSHOP_TOKEN, needsToken: false };
+  const cfg = CUSTOMERS[slug];
+  if (!cfg) return { unknown: slug };
+  let tokens = {};
+  try { tokens = JSON.parse(process.env.WORKSHOP_TOKENS || '{}'); } catch (e) { tokens = {}; }
+  return { slug, seed: cfg.seed, record: cfg.record || `workshops/records/${slug}.json`, token: tokens[slug], needsToken: true };
+}
+// Cook pages live on another address than this API, so the browser needs permission (CORS).
+function allowOrigin(origin) {
+  return /^https:\/\/[a-z0-9-]+\.f\.trycook\.app$/i.test(origin) || /^https:\/\/[a-z0-9-]+\.preview\.bl\.run$/i.test(origin)
+    || /^https:\/\/[a-z0-9.-]+\.vercel\.app$/i.test(origin) || /^http:\/\/localhost(:\d+)?$/i.test(origin)
+    || String(process.env.WORKSHOP_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean).includes(origin);
+}
+
 export default async function handler(req, res) {
+  const origin = req.headers.origin || '';
+  if (origin && allowOrigin(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Workshop-Token, X-Workshop-Customer');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Max-Age', '600');
+  }
+  if (req.method === 'OPTIONS') return res.status(204).end ? res.status(204).end() : res.status(204).json({});
+  const T0 = tenant(req);
+  if (T0.unknown) return res.status(404).json({ error: `Unknown workshop "${T0.unknown}"` });
   res.setHeader('Cache-Control', 'no-store');
   // Pre-filled workshop for this deployment: WORKSHOP_SEED is the path of a JSON file on the Cook drive.
   // The file stays on the Cook drive (not in the public repository) and is served only with the access code.
-  if (req.method === 'GET' && req.query?.seed && !process.env.WORKSHOP_SEED) return res.status(404).json({ error: 'No pre-filled workshop' });
+  if (req.method === 'GET' && req.query?.seed && !T0.seed) return res.status(404).json({ error: 'No pre-filled workshop' });
   if (!process.env.COOK_API_KEY) return res.status(500).json({ error: 'COOK_API_KEY is not set on the server' });
-  if (process.env.WORKSHOP_TOKEN && req.headers['x-workshop-token'] !== process.env.WORKSHOP_TOKEN)
+  // A first-time visitor may check, without the access code, whether a saved workshop exists (yes or no only).
+  if (req.method === 'GET' && req.query?.record && req.query?.probe) {
+    try { return res.json({ exists: !!(await readDrive(T0.record)) }); } catch (e) { return res.json({ exists: false }); }
+  }
+  if (T0.needsToken && !T0.token) return res.status(503).json({ error: `The access code for this workshop is not set up yet (WORKSHOP_TOKENS: ${T0.slug})` });
+  if (T0.token && req.headers['x-workshop-token'] !== T0.token)
     return res.status(401).json({ error: 'Access code required' });
   try {
+    if (req.method === 'GET' && req.query?.record) {
+      const text = await readDrive(T0.record);
+      if (!text) return res.json({ record: null });
+      try { return res.json({ record: JSON.parse(text) }); } catch (e) { return res.status(502).json({ error: 'The saved workshop on Cook is not valid JSON' }); }
+    }
+    if (req.method === 'POST' && (req.body?.type === 'record' || req.body?.type === 'snapshot' || /"type"\s*:\s*"(record|snapshot)"/.test(typeof req.body === 'string' ? req.body.slice(0, 200) : ''))) {
+      const raw = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+      const doc = raw.doc;
+      if (!validDoc(doc)) return res.status(400).json({ error: 'Not a workshop document' });
+      const content = JSON.stringify(doc);
+      if (content.length > MAX_DOC) return res.status(413).json({ error: `The workshop is too large to save on Cook (${Math.round(content.length / 1000)} KB, limit ${MAX_DOC / 1000} KB)` });
+      if (raw.type === 'record') {
+        const path = T0.record;
+        const curText = await readDrive(path);
+        let cur = null; try { cur = curText ? JSON.parse(curText) : null; } catch (e) { cur = null; }
+        const cd = cur && cur.document;
+        const same = cd && cd.id === doc.document.id && Number(cd.version) === Number(raw.baseVersion);
+        if (cd && !same && !raw.force) return res.status(409).json({ error: 'The saved workshop on Cook has changed', current: { id: cd.id, version: cd.version, updatedAt: cd.updatedAt, company: cd.company, project: cd.project } });
+        // The saved record's version always moves forward, whichever browser saves.
+        const savedAt = new Date().toISOString();
+        doc.document = { ...doc.document, version: Math.max(Number(doc.document.version) || 0, (Number(cd && cd.version) || 0) + 1), updatedAt: savedAt };
+        await cook('drive.write', { path, content: JSON.stringify(doc) });
+        return res.json({ ok: true, path, document: doc.document, savedAt });
+      }
+      const base = T0.record.replace(/\.json$/i, '');
+      const name = String(raw.name || doc.document.company || 'workshop').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 _-]+/g, ' ').trim().replace(/\s+/g, '-').slice(0, 60) || 'workshop';
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+      let path = `${base}/exports/${name}-${stamp}.json`;
+      for (let n = 2; await readDrive(path); n++) path = `${base}/exports/${name}-${stamp}-${n}.json`;
+      await cook('drive.write', { path, content });
+      return res.json({ ok: true, path });
+    }
     if (req.method === 'GET' && req.query?.seed) {
-      const f = await cook('drive.read', { path: process.env.WORKSHOP_SEED });
+      const f = await cook('drive.read', { path: T0.seed });
       const text = f && (typeof f === 'string' ? f : f.content);
       if (!text) return res.status(404).json({ error: 'Pre-filled workshop not found' });
       return res.json({ data: JSON.parse(text) });
